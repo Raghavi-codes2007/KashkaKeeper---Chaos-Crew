@@ -24,6 +24,8 @@ export async function renderMessagesView(root) {
     let threadData = { peer: null, messages: [], thread_id: null };
     if (state.selectedPeerId) {
       threadData = await api.get(`/messages/thread/${state.selectedPeerId}`);
+      const activeContact = contacts.find((c) => c.id === state.selectedPeerId);
+      if (activeContact) activeContact.unread_count = 0;
     }
 
     const q = (state.globalSearch || "").toLowerCase().trim();
@@ -164,7 +166,14 @@ export async function renderMessagesView(root) {
         const input = document.getElementById("msg-body-input");
         if (input) input.value = (input.value ? input.value + " " : "") + text;
       };
-      rec.start();
+      rec.onerror = (e) => {
+        showToast(`Microphone status: ${e.error}`, "info");
+      };
+      try {
+        rec.start();
+      } catch (_) {
+        showToast("Unable to start microphone dictation.", "error");
+      }
     });
 
     document.getElementById("chat-send-form")?.addEventListener("submit", async (e) => {

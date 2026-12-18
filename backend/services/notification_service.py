@@ -4,7 +4,8 @@ import asyncio
 from collections import defaultdict
 import json
 import logging
-from typing import Any, Dict, List, Optional, Set
+import threading
+from typing import Any, Dict, List, Optional
 
 from backend.database import get_db_cursor
 
@@ -12,33 +13,49 @@ logger = logging.getLogger("kakshakeeper.notifications")
 
 
 class NotificationBroker:
-    """In-process pub-sub hub pushing newly persisted notifications to SSE listeners."""
+    """Thread-safe in-process pub-sub hub pushing persisted notifications to SSE listeners."""
 
     def __init__(self) -> None:
-        self._subscribers: Dict[str, Set[asyncio.Queue]] = defaultdict(set)
+        self._subscribers: Dict[str, Dict[asyncio.Queue, asyncio.AbstractEventLoop]] = defaultdict(dict)
+        self._lock = threading.Lock()
 
     def subscribe(self, user_id: str) -> asyncio.Queue:
         queue: asyncio.Queue = asyncio.Queue(maxsize=50)
-        self._subscribers[user_id].add(queue)
+        loop = asyncio.get_running_loop()
+        with self._lock:
+            self._subscribers[str(user_id)][queue] = loop
         return queue
 
     def unsubscribe(self, user_id: str, queue: asyncio.Queue) -> None:
-        subs = self._subscribers.get(user_id)
-        if subs and queue in subs:
-            subs.remove(queue)
-            if not subs:
-                self._subscribers.pop(user_id, None)
+        key = str(user_id)
+        with self._lock:
+            subs = self._subscribers.get(key)
+            if subs and queue in subs:
+                subs.pop(queue, None)
+                if not subs:
+                    self._subscribers.pop(key, None)
 
     def publish_sync(self, user_id: str, payload: Dict[str, Any]) -> None:
-        subs = self._subscribers.get(str(user_id))
-        if not subs:
+        key = str(user_id)
+        with self._lock:
+            targets = list(self._subscribers.get(key, {}).items())
+        if not targets:
             return
         data = json.dumps(payload, default=str)
-        for queue in list(subs):
+
+        def _enqueue(q: asyncio.Queue, msg: str) -> None:
             try:
-                queue.put_nowait(data)
+                q.put_nowait(msg)
             except asyncio.QueueFull:
-                logger.debug("Notification SSE queue full for user %s", user_id)
+                logger.debug("Notification SSE queue full for user %s", key)
+
+        for queue, loop in targets:
+            if loop.is_closed():
+                continue
+            try:
+                loop.call_soon_threadsafe(_enqueue, queue, data)
+            except RuntimeError:
+                logger.debug("Event loop closed for SSE listener of user %s", key)
 
 
 notification_broker = NotificationBroker()

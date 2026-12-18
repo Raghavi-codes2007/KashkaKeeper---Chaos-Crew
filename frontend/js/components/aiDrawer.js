@@ -56,14 +56,20 @@ export function renderAiDrawer(onNavigate) {
   const sendMessage = async (text) => {
     const cleaned = text.trim();
     if (!cleaned) return;
+    const priorHistory = state.aiMessages.slice(-5);
     state.aiMessages.push({ role: "user", content: cleaned });
     renderAiDrawer(onNavigate);
+
+    const inputEl = document.getElementById("ai-drawer-input");
+    const sendBtn = document.getElementById("ai-drawer-send");
+    if (inputEl) inputEl.disabled = true;
+    if (sendBtn) sendBtn.disabled = true;
 
     try {
       const res = await api.post("/ai/chat", {
         message: cleaned,
         active_page: state.currentRoute,
-        history: state.aiMessages.slice(-6),
+        history: priorHistory,
       });
       state.aiMessages.push({ role: "assistant", content: res.reply });
       renderAiDrawer(onNavigate);
@@ -77,6 +83,11 @@ export function renderAiDrawer(onNavigate) {
       state.aiMessages.push({ role: "assistant", content: `Error: ${err.message}` });
       renderAiDrawer(onNavigate);
       showToast(err.message, "error");
+    } finally {
+      const nextInput = document.getElementById("ai-drawer-input");
+      const nextBtn = document.getElementById("ai-drawer-send");
+      if (nextInput) nextInput.disabled = false;
+      if (nextBtn) nextBtn.disabled = false;
     }
   };
 

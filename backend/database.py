@@ -65,16 +65,27 @@ def get_db_cursor(commit: bool = False) -> Generator[RealDictCursor, None, None]
     """Yield a parameterized RealDictCursor from the Supabase PostgreSQL pool."""
     pool = init_db_pool()
     conn = pool.getconn()
+    if conn.closed:
+        pool.putconn(conn, close=True)
+        conn = pool.getconn()
+
+    broken = False
     try:
         with conn.cursor() as cur:
             yield cur
         if commit:
             conn.commit()
-    except Exception:
-        conn.rollback()
+    except Exception as exc:
+        if isinstance(exc, (psycopg2.OperationalError, psycopg2.InterfaceError)) or conn.closed:
+            broken = True
+        if not conn.closed:
+            try:
+                conn.rollback()
+            except psycopg2.Error:
+                broken = True
         raise
     finally:
-        pool.putconn(conn)
+        pool.putconn(conn, close=broken or bool(conn.closed))
 
 
 def check_db_health() -> dict:

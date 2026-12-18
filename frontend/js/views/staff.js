@@ -133,7 +133,7 @@ export async function renderStaffView(root) {
                           <td>
                             ${
                               canAssign
-                                ? `<select class="form-control sa-status-sel" data-id="${escapeHtml(a.id)}" style="padding:5px 8px;font-size:0.78rem;">
+                                ? `<select class="form-control sa-status-sel" data-id="${escapeHtml(a.id)}" data-prev="${escapeHtml(a.status)}" style="padding:5px 8px;font-size:0.78rem;">
                                     ${["Assigned", "In Progress", "Completed", "Reassigned"].map((st) => `<option value="${st}" ${a.status === st ? "selected" : ""}>${st}</option>`).join("")}
                                   </select>`
                                 : statusBadge(a.status)
@@ -176,6 +176,7 @@ export async function renderStaffView(root) {
           showToast(`Assignment marked ${sel.value}`, "success");
           loadAndRender();
         } catch (err) {
+          sel.value = sel.dataset.prev || "Assigned";
           showToast(err.message, "error");
         }
       });

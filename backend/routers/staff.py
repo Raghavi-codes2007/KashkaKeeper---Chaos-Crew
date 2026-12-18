@@ -4,9 +4,10 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from backend.core.security import get_current_user, require_roles
+from backend.core.security import get_current_user, require_roles, validate_uuid
 from backend.database import get_db_cursor
 from backend.models.schemas import StaffAssignRequest, StaffAssignmentStatusUpdate
+from backend.routers.maintenance import sync_classroom_maintenance_status
 from backend.services.notification_service import emit_notification
 
 router = APIRouter(prefix="/staff", tags=["Staff Allocation"])
@@ -87,13 +88,15 @@ def assign_staff_to_issue(
     current_user: Dict[str, Any] = Depends(require_roles("Admin", "Staff", "Maintenance")),
 ) -> Dict[str, Any]:
     """Assign or reassign a staff member to a maintenance issue."""
+    issue_id = validate_uuid(payload.issue_id, "issue_id")
+    staff_id = validate_uuid(payload.staff_id, "staff_id")
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             """
             SELECT id::text, name, role FROM users_roles
             WHERE id = %s::uuid AND role IN ('Maintenance', 'Staff', 'Admin')
             """,
-            (payload.staff_id,),
+            (staff_id,),
         )
         staff_user = cur.fetchone()
         if not staff_user:
@@ -109,7 +112,7 @@ def assign_staff_to_issue(
             JOIN buildings_floors_classrooms c ON c.id = m.classroom_id
             WHERE m.id = %s::uuid
             """,
-            (payload.issue_id,),
+            (issue_id,),
         )
         issue = cur.fetchone()
         if not issue:
@@ -121,7 +124,7 @@ def assign_staff_to_issue(
             SET status = 'Reassigned'
             WHERE issue_id = %s::uuid AND status IN ('Assigned', 'In Progress')
             """,
-            (payload.issue_id,),
+            (issue_id,),
         )
 
         cur.execute(
@@ -130,7 +133,7 @@ def assign_staff_to_issue(
             VALUES (%s::uuid, %s::uuid, %s::uuid, %s, 'Assigned')
             RETURNING id::text, staff_id::text, issue_id::text, assigned_by::text, notes, status, assigned_at
             """,
-            (payload.staff_id, payload.issue_id, current_user["id"], payload.notes.strip()),
+            (staff_id, issue_id, current_user["id"], payload.notes.strip()),
         )
         assignment = dict(cur.fetchone())
 
@@ -141,17 +144,17 @@ def assign_staff_to_issue(
             SET assigned_staff_id = %s::uuid, status = %s, updated_at = NOW()
             WHERE id = %s::uuid
             """,
-            (payload.staff_id, next_issue_status, payload.issue_id),
+            (staff_id, next_issue_status, issue_id),
         )
 
     assignment["assigned_at"] = assignment["assigned_at"].isoformat()
 
     emit_notification(
-        user_id=payload.staff_id,
+        user_id=staff_id,
         notif_type="staff_assigned",
         title="Maintenance Task Assigned",
         message=f"Assigned '{issue['title']}' in {issue['building']} {issue['room_number']}.",
-        related_id=payload.issue_id,
+        related_id=issue_id,
     )
     if issue["reported_by"] != current_user["id"]:
         emit_notification(
@@ -159,7 +162,7 @@ def assign_staff_to_issue(
             notif_type="maintenance_assigned",
             title="Technician Assigned to Your Issue",
             message=f"{staff_user['name']} is now handling '{issue['title']}' ({issue['building']} {issue['room_number']}).",
-            related_id=payload.issue_id,
+            related_id=issue_id,
         )
 
     return {"assignment": assignment}
@@ -172,12 +175,17 @@ def update_assignment_status(
     current_user: Dict[str, Any] = Depends(require_roles("Admin", "Staff", "Maintenance")),
 ) -> Dict[str, Any]:
     """Update assignment progress and synchronize linked maintenance issue status."""
+    assignment_id = validate_uuid(assignment_id, "assignment_id")
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             """
-            SELECT id::text, issue_id::text, staff_id::text, notes
-            FROM staff_assignments
-            WHERE id = %s::uuid
+            SELECT sa.id::text, sa.issue_id::text, sa.staff_id::text, sa.notes,
+                   m.classroom_id::text, m.reported_by::text, m.title AS issue_title,
+                   m.status AS issue_status, c.building, c.room_number
+            FROM staff_assignments sa
+            JOIN maintenance_issues m ON m.id = sa.issue_id
+            JOIN buildings_floors_classrooms c ON c.id = m.classroom_id
+            WHERE sa.id = %s::uuid
             """,
             (assignment_id,),
         )
@@ -207,6 +215,19 @@ def update_assignment_status(
                 "UPDATE maintenance_issues SET status = %s, updated_at = NOW() WHERE id = %s::uuid",
                 (mapped_issue_status, existing["issue_id"]),
             )
+            if mapped_issue_status == "Resolved":
+                sync_classroom_maintenance_status(cur, existing["classroom_id"])
 
     updated["assigned_at"] = updated["assigned_at"].isoformat()
+    if mapped_issue_status and mapped_issue_status != existing["issue_status"]:
+        emit_notification(
+            user_id=existing["reported_by"],
+            notif_type="maintenance_status",
+            title=f"Issue Marked {mapped_issue_status}",
+            message=(
+                f"{existing['building']} {existing['room_number']} — "
+                f"'{existing['issue_title']}' is now {mapped_issue_status}."
+            ),
+            related_id=existing["issue_id"],
+        )
     return {"assignment": updated}

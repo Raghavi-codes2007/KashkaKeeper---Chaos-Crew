@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 import psycopg2
 
-from backend.core.security import get_current_user, require_roles
+from backend.core.security import get_current_user, require_roles, validate_uuid
 from backend.database import get_db_cursor
 from backend.models.schemas import ClassroomCreate, ClassroomUpdate
 
@@ -116,9 +116,18 @@ def update_classroom(
     current_user: Dict[str, Any] = Depends(require_roles("Admin", "Staff", "Faculty", "Maintenance")),
 ) -> Dict[str, Any]:
     """Update classroom attributes or operational status."""
+    classroom_id = validate_uuid(classroom_id, "classroom_id")
     data = payload.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No classroom fields provided for update.")
+
+    non_nullable = {"building", "floor", "room_number", "name", "capacity", "amenities", "status"}
+    null_fields = [col for col in non_nullable if col in data and data[col] is None]
+    if null_fields:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Null value not permitted for: {', '.join(sorted(null_fields))}.",
+        )
 
     if "amenities" in data and data["amenities"] is not None:
         data["amenities"] = [a.strip() for a in data["amenities"] if a.strip()]
@@ -159,6 +168,7 @@ def delete_classroom(
     current_user: Dict[str, Any] = Depends(require_roles("Admin", "Staff")),
 ) -> Dict[str, Any]:
     """Delete a classroom record (Admin/Staff only)."""
+    classroom_id = validate_uuid(classroom_id, "classroom_id")
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             "DELETE FROM buildings_floors_classrooms WHERE id = %s::uuid RETURNING id::text",

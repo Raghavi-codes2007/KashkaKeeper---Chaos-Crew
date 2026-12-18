@@ -1,12 +1,13 @@
 // KakshaKeeper Main Frontend Application Controller
 import { api, getToken, setToken } from "./api.js";
-import { state } from "./state.js";
+import { DEFAULT_AI_GREETING, state } from "./state.js";
 import { renderSidebar } from "./components/sidebar.js";
 import { renderTopbar } from "./components/topbar.js";
 import { renderAiDrawer } from "./components/aiDrawer.js";
 import {
   startNotificationListeners,
   stopNotificationListeners,
+  updateNotificationBellUi,
 } from "./components/notifications.js";
 import { showToast } from "./components/modal.js";
 
@@ -76,12 +77,30 @@ function navigateTo(route) {
   renderActiveView();
 }
 
+function resetSessionState() {
+  state.user = null;
+  state.currentRoute = "dashboard";
+  state.globalSearch = "";
+  state.classroomFilters = { building: "", floor: "", min_capacity: "", status: "", amenity: "", search: "" };
+  state.maintenanceFilters = { status: "", priority: "", search: "" };
+  state.notifications = [];
+  state.unreadCount = 0;
+  state.notifDropdownOpen = false;
+  state.aiDrawerOpen = false;
+  state.aiMessages = [{ ...DEFAULT_AI_GREETING }];
+  state.voiceListening = false;
+  state.voiceStatusText = "";
+  state.selectedPeerId = null;
+  state.preselectedClassroomId = null;
+  document.getElementById("ai-drawer-root")?.classList.remove("open");
+  const voiceBanner = document.getElementById("voice-status-root");
+  if (voiceBanner) voiceBanner.innerHTML = "";
+}
+
 function handleLogout() {
   stopNotificationListeners();
   setToken("");
-  state.user = null;
-  state.aiDrawerOpen = false;
-  document.getElementById("ai-drawer-root")?.classList.remove("open");
+  resetSessionState();
   showToast("Signed out of KakshaKeeper.", "info");
   renderAuthView(enterAuthenticatedApp);
 }
@@ -106,19 +125,19 @@ async function enterAuthenticatedApp() {
   state.currentRoute = "dashboard";
   renderShellChrome();
   await renderActiveView();
-  startNotificationListeners(() => renderShellChrome());
+  startNotificationListeners(() => updateNotificationBellUi());
 }
 
 document.addEventListener("click", () => {
   if (state.notifDropdownOpen) {
     state.notifDropdownOpen = false;
-    renderShellChrome();
+    updateNotificationBellUi();
   }
 });
 
 window.addEventListener("kakshakeeper:unauthorized", () => {
   stopNotificationListeners();
-  state.user = null;
+  resetSessionState();
   renderAuthView(enterAuthenticatedApp);
 });
 

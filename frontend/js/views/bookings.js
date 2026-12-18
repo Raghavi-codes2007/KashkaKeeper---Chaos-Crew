@@ -1,11 +1,11 @@
 // Bookings View: Reserve classrooms with real-time conflict detection, edit & cancel
 import { api } from "../api.js";
 import { state } from "../state.js";
-import { attachSortableTable, escapeHtml, renderIcons, statusBadge } from "../utils.js";
+import { attachSortableTable, escapeHtml, localTodayIso, renderIcons, statusBadge } from "../utils.js";
 import { closeModal, openModal, showToast } from "../components/modal.js";
 
 export async function renderBookingsView(root) {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localTodayIso();
 
   const loadAndRender = async () => {
     const [roomsRes, bookingsRes] = await Promise.all([api.get("/classrooms"), api.get("/bookings")]);
@@ -171,6 +171,7 @@ export async function renderBookingsView(root) {
         banner.style.background = "#FEF3C7";
         banner.style.color = "#92400E";
         banner.textContent = err.message;
+        if (submitBtn) submitBtn.disabled = false;
       }
     };
 
@@ -181,6 +182,8 @@ export async function renderBookingsView(root) {
 
     document.getElementById("booking-create-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const submitBtn = document.getElementById("bk-submit-btn");
+      if (submitBtn) submitBtn.disabled = true;
       try {
         await api.post("/bookings", {
           classroom_id: document.getElementById("bk-room").value,
@@ -193,6 +196,7 @@ export async function renderBookingsView(root) {
         loadAndRender();
       } catch (err) {
         showToast(err.message, "error");
+        if (submitBtn) submitBtn.disabled = false;
       }
     });
 

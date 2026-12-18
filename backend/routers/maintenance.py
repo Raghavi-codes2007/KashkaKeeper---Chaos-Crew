@@ -4,13 +4,34 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 
-from backend.core.security import get_current_user, require_roles
+from backend.core.security import get_current_user, require_roles, validate_uuid
 from backend.database import get_db_cursor
 from backend.models.schemas import MaintenanceCreate, MaintenanceUpdate
 from backend.services.image_storage import upload_maintenance_image
 from backend.services.notification_service import emit_notification, emit_notification_to_roles
 
 router = APIRouter(prefix="/maintenance", tags=["Maintenance"])
+
+
+def sync_classroom_maintenance_status(cur, classroom_id: str) -> None:
+    """Restore classroom status to Available when no unresolved Critical issue remains."""
+    cur.execute(
+        """
+        SELECT COUNT(*)::int AS active_critical
+        FROM maintenance_issues
+        WHERE classroom_id = %s::uuid AND status != 'Resolved' AND priority = 'Critical'
+        """,
+        (classroom_id,),
+    )
+    if cur.fetchone()["active_critical"] == 0:
+        cur.execute(
+            """
+            UPDATE buildings_floors_classrooms
+            SET status = 'Available'
+            WHERE id = %s::uuid AND status = 'Maintenance'
+            """,
+            (classroom_id,),
+        )
 
 
 @router.post("/upload-image")
@@ -42,6 +63,7 @@ def list_issues(
         clauses.append("m.priority = %s")
         params.append(priority)
     if classroom_id:
+        classroom_id = validate_uuid(classroom_id, "classroom_id")
         clauses.append("m.classroom_id = %s::uuid")
         params.append(classroom_id)
     if search:
@@ -87,10 +109,11 @@ def create_issue(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Report a new classroom maintenance issue and notify Maintenance/Admin staff."""
+    classroom_id = validate_uuid(payload.classroom_id, "classroom_id")
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             "SELECT id::text, building, room_number, name FROM buildings_floors_classrooms WHERE id = %s::uuid",
-            (payload.classroom_id,),
+            (classroom_id,),
         )
         room = cur.fetchone()
         if not room:
@@ -104,7 +127,7 @@ def create_issue(
                       title, description, priority, status, image_url, created_at, updated_at
             """,
             (
-                payload.classroom_id,
+                classroom_id,
                 current_user["id"],
                 payload.title.strip(),
                 payload.description.strip(),
@@ -117,7 +140,7 @@ def create_issue(
         if payload.priority == "Critical":
             cur.execute(
                 "UPDATE buildings_floors_classrooms SET status = 'Maintenance' WHERE id = %s::uuid",
-                (payload.classroom_id,),
+                (classroom_id,),
             )
 
     issue["created_at"] = issue["created_at"].isoformat()
@@ -145,15 +168,30 @@ def update_issue(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Update issue details, priority, resolution status, or assigned staff."""
+    issue_id = validate_uuid(issue_id, "issue_id")
     data = payload.model_dump(exclude_unset=True)
     if not data:
         raise HTTPException(status_code=400, detail="No update fields supplied.")
+
+    non_nullable = {"title", "description", "priority", "status"}
+    null_fields = [col for col in non_nullable if col in data and data[col] is None]
+    if null_fields:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Null value not permitted for: {', '.join(sorted(null_fields))}.",
+        )
+
+    if "assigned_staff_id" in data:
+        if data["assigned_staff_id"] == "" or data["assigned_staff_id"] is None:
+            data["assigned_staff_id"] = None
+        else:
+            data["assigned_staff_id"] = validate_uuid(data["assigned_staff_id"], "assigned_staff_id")
 
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             """
             SELECT m.id::text, m.classroom_id::text, m.reported_by::text, m.assigned_staff_id::text,
-                   m.title, m.status, c.building, c.room_number
+                   m.title, m.priority, m.status, c.building, c.room_number
             FROM maintenance_issues m
             JOIN buildings_floors_classrooms c ON c.id = m.classroom_id
             WHERE m.id = %s::uuid
@@ -173,6 +211,17 @@ def update_issue(
                 status_code=403,
                 detail="Only Maintenance, Staff, or Admin users can assign staff or change resolution status.",
             )
+
+        if data.get("assigned_staff_id"):
+            cur.execute(
+                "SELECT id FROM users_roles WHERE id = %s::uuid AND role IN ('Maintenance', 'Staff', 'Admin')",
+                (data["assigned_staff_id"],),
+            )
+            if not cur.fetchone():
+                raise HTTPException(
+                    status_code=404,
+                    detail="Assigned staff member not found or does not hold a Maintenance/Staff/Admin role.",
+                )
 
         set_clauses = []
         params: List[Any] = []
@@ -199,25 +248,44 @@ def update_issue(
         )
         updated = dict(cur.fetchone())
 
-        # If resolved and no other unresolved critical issue keeps the room in Maintenance, restore Available
-        if updated["status"] == "Resolved":
-            cur.execute(
-                """
-                SELECT COUNT(*)::int AS active_critical
-                FROM maintenance_issues
-                WHERE classroom_id = %s::uuid AND status != 'Resolved' AND priority = 'Critical'
-                """,
-                (updated["classroom_id"],),
-            )
-            if cur.fetchone()["active_critical"] == 0:
+        # Keep staff_assignments synchronized when issue status changes here
+        if "status" in data and updated["status"] != existing["status"]:
+            if updated["status"] == "Resolved":
                 cur.execute(
                     """
-                    UPDATE buildings_floors_classrooms
-                    SET status = 'Available'
-                    WHERE id = %s::uuid AND status = 'Maintenance'
+                    UPDATE staff_assignments
+                    SET status = 'Completed'
+                    WHERE issue_id = %s::uuid AND status IN ('Assigned', 'In Progress')
                     """,
-                    (updated["classroom_id"],),
+                    (issue_id,),
                 )
+            elif updated["status"] == "In Progress":
+                cur.execute(
+                    """
+                    UPDATE staff_assignments
+                    SET status = 'In Progress'
+                    WHERE issue_id = %s::uuid AND status = 'Assigned'
+                    """,
+                    (issue_id,),
+                )
+            elif updated["status"] == "Open":
+                cur.execute(
+                    """
+                    UPDATE staff_assignments
+                    SET status = 'Assigned'
+                    WHERE issue_id = %s::uuid AND status = 'In Progress'
+                    """,
+                    (issue_id,),
+                )
+
+        # Keep classroom Maintenance status synchronized with unresolved Critical issues
+        if updated["priority"] == "Critical" and updated["status"] != "Resolved":
+            cur.execute(
+                "UPDATE buildings_floors_classrooms SET status = 'Maintenance' WHERE id = %s::uuid",
+                (updated["classroom_id"],),
+            )
+        elif updated["status"] == "Resolved" or "priority" in data:
+            sync_classroom_maintenance_status(cur, updated["classroom_id"])
 
     updated["created_at"] = updated["created_at"].isoformat()
     updated["updated_at"] = updated["updated_at"].isoformat()
@@ -249,9 +317,14 @@ def delete_issue(
     current_user: Dict[str, Any] = Depends(require_roles("Admin", "Staff")),
 ) -> Dict[str, Any]:
     """Remove a maintenance issue record (Admin/Staff only)."""
+    issue_id = validate_uuid(issue_id, "issue_id")
     with get_db_cursor(commit=True) as cur:
-        cur.execute("DELETE FROM maintenance_issues WHERE id = %s::uuid RETURNING id::text", (issue_id,))
+        cur.execute(
+            "DELETE FROM maintenance_issues WHERE id = %s::uuid RETURNING id::text, classroom_id::text",
+            (issue_id,),
+        )
         deleted = cur.fetchone()
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Maintenance issue not found.")
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Maintenance issue not found.")
+        sync_classroom_maintenance_status(cur, deleted["classroom_id"])
     return {"deleted_id": deleted["id"]}

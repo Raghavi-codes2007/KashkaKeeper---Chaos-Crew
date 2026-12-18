@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from backend.core.security import get_current_user
+from backend.core.security import get_current_user, validate_uuid
 from backend.database import get_db_cursor
 from backend.models.schemas import MessageCreate
 from backend.services.notification_service import emit_notification
@@ -107,6 +107,7 @@ def get_thread_messages(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Fetch threaded messages with a specific peer and optionally mark incoming messages read."""
+    peer_id = validate_uuid(peer_id, "peer_id")
     uid = current_user["id"]
     thread_id = _canonical_thread_id(uid, peer_id)
 
@@ -169,15 +170,28 @@ def send_message(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Send a threaded message between Student and Staff/Admin/Faculty/Maintenance."""
-    if payload.receiver_id == current_user["id"]:
+    receiver_id = validate_uuid(payload.receiver_id, "receiver_id")
+    booking_id = validate_uuid(payload.booking_id, "booking_id") if payload.booking_id else None
+    issue_id = validate_uuid(payload.issue_id, "issue_id") if payload.issue_id else None
+    if receiver_id == current_user["id"]:
         raise HTTPException(status_code=400, detail="Cannot send a message to yourself.")
 
-    thread_id = payload.thread_id or _canonical_thread_id(current_user["id"], payload.receiver_id)
+    thread_id = payload.thread_id or _canonical_thread_id(current_user["id"], receiver_id)
     with get_db_cursor(commit=True) as cur:
-        cur.execute("SELECT id::text, name, role FROM users_roles WHERE id = %s::uuid", (payload.receiver_id,))
+        cur.execute("SELECT id::text, name, role FROM users_roles WHERE id = %s::uuid", (receiver_id,))
         receiver = cur.fetchone()
         if not receiver:
             raise HTTPException(status_code=404, detail="Recipient not found.")
+
+        if booking_id:
+            cur.execute("SELECT 1 FROM bookings WHERE id = %s::uuid", (booking_id,))
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Linked booking not found.")
+
+        if issue_id:
+            cur.execute("SELECT 1 FROM maintenance_issues WHERE id = %s::uuid", (issue_id,))
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Linked maintenance issue not found.")
 
         cur.execute(
             """
@@ -190,9 +204,9 @@ def send_message(
             (
                 thread_id,
                 current_user["id"],
-                payload.receiver_id,
-                payload.booking_id or None,
-                payload.issue_id or None,
+                receiver_id,
+                booking_id,
+                issue_id,
                 payload.body.strip(),
             ),
         )

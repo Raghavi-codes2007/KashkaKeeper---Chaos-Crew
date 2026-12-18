@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from backend.core.security import get_current_user
+from backend.core.security import get_current_user, validate_uuid
 from backend.database import get_db_cursor
 from backend.models.schemas import BookingCreate, BookingUpdate
 from backend.services.notification_service import emit_notification, emit_notification_to_roles
@@ -57,6 +57,9 @@ def check_booking_conflict(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Real-time conflict check endpoint for the Bookings UI."""
+    classroom_id = validate_uuid(classroom_id, "classroom_id")
+    if exclude_booking_id:
+        exclude_booking_id = validate_uuid(exclude_booking_id, "exclude_booking_id")
     if start_time >= end_time:
         return {
             "has_conflict": True,
@@ -113,6 +116,7 @@ def list_bookings(
     params: List[Any] = []
 
     if classroom_id:
+        classroom_id = validate_uuid(classroom_id, "classroom_id")
         clauses.append("b.classroom_id = %s::uuid")
         params.append(classroom_id)
     if booking_date:
@@ -157,6 +161,7 @@ def create_booking(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Create a classroom reservation with row-locked strict conflict prevention."""
+    classroom_id = validate_uuid(payload.classroom_id, "classroom_id")
     if payload.start_time >= payload.end_time:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -172,7 +177,7 @@ def create_booking(
             WHERE id = %s::uuid
             FOR UPDATE
             """,
-            (payload.classroom_id,),
+            (classroom_id,),
         )
         room = cur.fetchone()
         if not room:
@@ -185,7 +190,7 @@ def create_booking(
 
         conflicts = _find_conflicts(
             cur,
-            classroom_id=payload.classroom_id,
+            classroom_id=classroom_id,
             booking_date=payload.booking_date,
             start_time=payload.start_time,
             end_time=payload.end_time,
@@ -209,7 +214,7 @@ def create_booking(
                       status, created_at
             """,
             (
-                payload.classroom_id,
+                classroom_id,
                 current_user["id"],
                 payload.title.strip(),
                 payload.booking_date,
@@ -256,6 +261,9 @@ def update_booking(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Edit or cancel a booking while preserving conflict-free guarantees."""
+    booking_id = validate_uuid(booking_id, "booking_id")
+    if payload.classroom_id is not None:
+        validate_uuid(payload.classroom_id, "classroom_id")
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             """
@@ -353,6 +361,7 @@ def delete_booking(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Cancel/delete a booking."""
+    booking_id = validate_uuid(booking_id, "booking_id")
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             "SELECT id::text, user_id::text, title FROM bookings WHERE id = %s::uuid",

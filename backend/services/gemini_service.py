@@ -120,11 +120,12 @@ async def generate_ai_chat_reply(
     active_page: str,
     user: Dict[str, Any],
     history: List[Dict[str, str]] | None = None,
+    intent_text: str | None = None,
 ) -> Dict[str, Any]:
     """Call Google Gemini API from the backend with live PostgreSQL context."""
     settings = get_settings()
     ctx = _load_campus_context(user)
-    nav_hint = _detect_navigation_intent(message)
+    nav_hint = _detect_navigation_intent(intent_text if intent_text is not None else message)
 
     if not settings.gemini_api_key or settings.gemini_api_key.startswith("your-"):
         reply = _fallback_grounded_reply(
@@ -151,8 +152,16 @@ async def generate_ai_chat_reply(
         f"Live Campus Context JSON:\n{json.dumps(ctx, default=str)}"
     )
 
+    trimmed_history = list(history or [])[-6:]
+    if (
+        trimmed_history
+        and trimmed_history[-1].get("role") != "assistant"
+        and str(trimmed_history[-1].get("content", "")).strip() == message.strip()
+    ):
+        trimmed_history = trimmed_history[:-1]
+
     contents = []
-    for item in (history or [])[-6:]:
+    for item in trimmed_history:
         role = "model" if item.get("role") == "assistant" else "user"
         text = str(item.get("content", ""))[:1200]
         if text:
@@ -232,7 +241,12 @@ async def process_voice_command(
         f"[VOICE COMMAND on page '{active_page}'] User spoke: \"{transcript}\". "
         "Provide a clear, natural spoken response in 1-3 short sentences suitable for text-to-speech."
     )
-    result = await generate_ai_chat_reply(prompt, active_page=active_page, user=user)
+    result = await generate_ai_chat_reply(
+        prompt,
+        active_page=active_page,
+        user=user,
+        intent_text=transcript,
+    )
     spoken = re.sub(r"[*`#•]+", "", result["reply"]).strip()
     spoken = re.sub(r"\s+", " ", spoken)
     return {

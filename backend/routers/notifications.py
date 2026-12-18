@@ -7,7 +7,7 @@ from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from backend.core.security import get_current_user
+from backend.core.security import get_current_user, validate_uuid
 from backend.database import get_db_cursor
 from backend.services.notification_service import notification_broker
 
@@ -54,6 +54,7 @@ def mark_notification_read(
     current_user: Dict[str, Any] = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Mark a single notification as read."""
+    notification_id = validate_uuid(notification_id, "notification_id")
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             """

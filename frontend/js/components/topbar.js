@@ -2,7 +2,11 @@
 import { state } from "../state.js";
 import { escapeHtml, initials, renderIcons } from "../utils.js";
 import { bindVoiceBarEvents, renderVoiceBarHtml, renderVoiceStatusBanner } from "./voiceBar.js";
-import { bindNotificationEvents, renderNotificationDropdownHtml } from "./notifications.js";
+import {
+  bindNotificationEvents,
+  renderNotificationBellHtml,
+  updateNotificationBellUi,
+} from "./notifications.js";
 
 export function renderTopbar({ onNavigate, onSearch, onToggleAi, onSyncAi }) {
   const root = document.getElementById("topbar-root");
@@ -42,12 +46,8 @@ export function renderTopbar({ onNavigate, onSearch, onToggleAi, onSyncAi }) {
         <span>AI</span>
       </button>
 
-      <div class="notif-wrapper">
-        <button type="button" class="icon-btn" id="notif-bell-btn" aria-label="Notifications">
-          <i data-lucide="bell"></i>
-          ${state.unreadCount > 0 ? `<span class="notif-count">${state.unreadCount}</span>` : ""}
-        </button>
-        ${renderNotificationDropdownHtml()}
+      <div class="notif-wrapper" id="notif-wrapper">
+        ${renderNotificationBellHtml()}
       </div>
 
       <div class="profile-pill" id="topbar-profile-pill" title="Account & Settings">
@@ -82,5 +82,5 @@ export function renderTopbar({ onNavigate, onSearch, onToggleAi, onSyncAi }) {
 
   const rerenderTopbar = () => renderTopbar({ onNavigate, onSearch, onToggleAi, onSyncAi });
   bindVoiceBarEvents(onNavigate, onSyncAi, rerenderTopbar);
-  bindNotificationEvents(rerenderTopbar);
+  bindNotificationEvents(updateNotificationBellUi);
 }

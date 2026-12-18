@@ -1,20 +1,33 @@
 // Centralized client-side UI state for KakshaKeeper
 
+export const DEFAULT_AI_GREETING = {
+  role: "assistant",
+  content:
+    "Hello! I am the KakshaKeeper AI Assistant. Ask me about available classrooms, today's bookings, or open maintenance issues.",
+};
+
 export const state = {
   user: null,
   currentRoute: "dashboard",
   globalSearch: "",
+  classroomFilters: {
+    building: "",
+    floor: "",
+    min_capacity: "",
+    status: "",
+    amenity: "",
+    search: "",
+  },
+  maintenanceFilters: {
+    status: "",
+    priority: "",
+    search: "",
+  },
   notifications: [],
   unreadCount: 0,
   notifDropdownOpen: false,
   aiDrawerOpen: false,
-  aiMessages: [
-    {
-      role: "assistant",
-      content:
-        "Hello! I am the KakshaKeeper AI Assistant. Ask me about available classrooms, today's bookings, or open maintenance issues.",
-    },
-  ],
+  aiMessages: [{ ...DEFAULT_AI_GREETING }],
   speechOutputEnabled: true,
   voiceListening: false,
   voiceStatusText: "",
@@ -26,4 +39,5 @@ export const state = {
     campus_name: "KakshaKeeper Main Campus",
   },
   selectedPeerId: null,
+  preselectedClassroomId: null,
 };

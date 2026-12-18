@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import secrets
-from typing import Callable, Dict, Iterable, Any
+from typing import Callable, Dict, Any
+import uuid
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -82,6 +83,17 @@ def decode_access_token(token: str) -> Dict[str, Any]:
         ) from exc
 
 
+def validate_uuid(value: str, field_name: str = "ID") -> str:
+    """Validate that a string is a valid UUID, raising HTTP 400 otherwise."""
+    try:
+        return str(uuid.UUID(str(value)))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid {field_name} format (expected UUID).",
+        ) from exc
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Dict[str, Any]:
@@ -98,6 +110,13 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication payload.",
         )
+    try:
+        user_id = str(uuid.UUID(str(user_id)))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication payload.",
+        ) from exc
     with get_db_cursor(commit=False) as cur:
         cur.execute(
             """
@@ -116,7 +135,7 @@ def get_current_user(
     return dict(user)
 
 
-def require_roles(*allowed_roles: Iterable[str]) -> Callable:
+def require_roles(*allowed_roles: str) -> Callable:
     """FastAPI dependency factory enforcing RBAC role authorization."""
     allowed = set(allowed_roles)
 

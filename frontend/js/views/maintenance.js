@@ -5,14 +5,15 @@ import { attachSortableTable, escapeHtml, formatDateTime, renderIcons, statusBad
 import { openModal, showToast } from "../components/modal.js";
 
 export async function renderMaintenanceView(root) {
-  let filters = { status: "", priority: "", search: state.globalSearch || "" };
+  const filters = state.maintenanceFilters;
   const isStaff = ["Admin", "Staff", "Maintenance"].includes(state.user?.role);
 
   const loadAndRender = async () => {
+    const querySearch = state.globalSearch ? state.globalSearch : filters.search;
     const params = new URLSearchParams();
     if (filters.status) params.set("status", filters.status);
     if (filters.priority) params.set("priority", filters.priority);
-    if (filters.search) params.set("search", filters.search);
+    if (querySearch) params.set("search", querySearch);
 
     const [roomsRes, issuesRes, staffRes] = await Promise.all([
       api.get("/classrooms"),
@@ -80,7 +81,7 @@ export async function renderMaintenanceView(root) {
           <h3 style="margin:0 0 12px;font-size:1.05rem;">Filter Active Issues</h3>
           <div class="form-group">
             <label>Search</label>
-            <input type="search" class="form-control" id="mt-f-search" placeholder="Search title, room, building..." value="${escapeHtml(filters.search)}" />
+            <input type="search" class="form-control" id="mt-f-search" placeholder="Search title, room, building..." value="${escapeHtml(querySearch)}" />
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -147,10 +148,10 @@ export async function renderMaintenanceView(root) {
                             isStaff
                               ? `<td>
                                   <div style="display:flex;flex-direction:column;gap:6px;min-width:150px;">
-                                    <select class="form-control mt-status-sel" data-id="${escapeHtml(m.id)}" style="padding:5px 8px;font-size:0.78rem;">
+                                    <select class="form-control mt-status-sel" data-id="${escapeHtml(m.id)}" data-prev="${escapeHtml(m.status)}" style="padding:5px 8px;font-size:0.78rem;">
                                       ${["Open", "In Progress", "Resolved"].map((s) => `<option value="${s}" ${m.status === s ? "selected" : ""}>${s}</option>`).join("")}
                                     </select>
-                                    <select class="form-control mt-staff-sel" data-id="${escapeHtml(m.id)}" style="padding:5px 8px;font-size:0.78rem;">
+                                    <select class="form-control mt-staff-sel" data-id="${escapeHtml(m.id)}" data-prev="${escapeHtml(m.assigned_staff_id || "")}" style="padding:5px 8px;font-size:0.78rem;">
                                       <option value="">Assign Staff...</option>
                                       ${staffPool
                                         .map(
@@ -178,16 +179,17 @@ export async function renderMaintenanceView(root) {
     attachSortableTable(document.getElementById("maintenance-table"));
 
     document.getElementById("mt-apply-filters")?.addEventListener("click", () => {
-      filters = {
+      Object.assign(filters, {
         search: document.getElementById("mt-f-search").value.trim(),
         status: document.getElementById("mt-f-status").value,
         priority: document.getElementById("mt-f-priority").value,
-      };
+      });
       loadAndRender();
     });
 
     document.getElementById("mt-reset-filters")?.addEventListener("click", () => {
-      filters = { status: "", priority: "", search: "" };
+      Object.assign(filters, { status: "", priority: "", search: "" });
+      state.globalSearch = "";
       loadAndRender();
     });
 
@@ -229,6 +231,7 @@ export async function renderMaintenanceView(root) {
           showToast(`Status updated to ${sel.value}`, "success");
           loadAndRender();
         } catch (err) {
+          sel.value = sel.dataset.prev || "Open";
           showToast(err.message, "error");
         }
       });
@@ -246,6 +249,7 @@ export async function renderMaintenanceView(root) {
           showToast("Staff technician assigned!", "success");
           loadAndRender();
         } catch (err) {
+          sel.value = sel.dataset.prev || "";
           showToast(err.message, "error");
         }
       });

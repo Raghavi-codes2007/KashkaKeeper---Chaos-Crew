@@ -62,6 +62,12 @@ export function formatDateTime(iso) {
   });
 }
 
+export function localTodayIso() {
+  const now = new Date();
+  const offsetMs = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+}
+
 export function initials(name) {
   if (!name) return "KK";
   const parts = String(name).trim().split(/\s+/);
@@ -71,7 +77,8 @@ export function initials(name) {
 export function attachSortableTable(tableEl) {
   if (!tableEl) return;
   const headers = tableEl.querySelectorAll("thead th[data-sort]");
-  headers.forEach((th, idx) => {
+  headers.forEach((th) => {
+    const idx = th.cellIndex;
     th.addEventListener("click", () => {
       const tbody = tableEl.querySelector("tbody");
       if (!tbody) return;

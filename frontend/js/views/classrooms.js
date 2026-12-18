@@ -5,25 +5,19 @@ import { escapeHtml, renderIcons, statusBadge } from "../utils.js";
 import { closeModal, openModal, showToast } from "../components/modal.js";
 
 export async function renderClassroomsView(root, { onNavigate }) {
-  let filters = {
-    building: "",
-    floor: "",
-    min_capacity: "",
-    status: "",
-    amenity: "",
-    search: state.globalSearch || "",
-  };
+  const filters = state.classroomFilters;
 
   const canManage = ["Admin", "Staff", "Faculty"].includes(state.user?.role);
 
   const loadAndRender = async () => {
+    const querySearch = state.globalSearch ? state.globalSearch : filters.search;
     const params = new URLSearchParams();
     if (filters.building) params.set("building", filters.building);
     if (filters.floor !== "") params.set("floor", filters.floor);
     if (filters.min_capacity) params.set("min_capacity", filters.min_capacity);
     if (filters.status) params.set("status", filters.status);
     if (filters.amenity) params.set("amenity", filters.amenity);
-    if (filters.search) params.set("search", filters.search);
+    if (querySearch) params.set("search", querySearch);
 
     const res = await api.get(`/classrooms?${params.toString()}`);
     const classrooms = res.classrooms || [];
@@ -47,7 +41,7 @@ export async function renderClassroomsView(root, { onNavigate }) {
 
       <div class="card plain" style="margin-bottom:18px;">
         <div class="filter-bar" style="margin-bottom:0;">
-          <input type="search" class="form-control" id="cr-filter-search" placeholder="Search room or name..." value="${escapeHtml(filters.search)}" />
+          <input type="search" class="form-control" id="cr-filter-search" placeholder="Search room or name..." value="${escapeHtml(querySearch)}" />
           <select class="form-control" id="cr-filter-building">
             <option value="">All Buildings</option>
             ${buildings.map((b) => `<option value="${escapeHtml(b)}" ${filters.building === b ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}
@@ -110,19 +104,20 @@ export async function renderClassroomsView(root, { onNavigate }) {
     renderIcons();
 
     document.getElementById("cr-apply-filters")?.addEventListener("click", () => {
-      filters = {
+      Object.assign(filters, {
         search: document.getElementById("cr-filter-search").value.trim(),
         building: document.getElementById("cr-filter-building").value,
         floor: document.getElementById("cr-filter-floor").value.trim(),
         min_capacity: document.getElementById("cr-filter-cap").value.trim(),
         amenity: document.getElementById("cr-filter-amenity").value.trim(),
         status: document.getElementById("cr-filter-status").value,
-      };
+      });
       loadAndRender();
     });
 
     document.getElementById("cr-reset-filters")?.addEventListener("click", () => {
-      filters = { building: "", floor: "", min_capacity: "", status: "", amenity: "", search: "" };
+      Object.assign(filters, { building: "", floor: "", min_capacity: "", status: "", amenity: "", search: "" });
+      state.globalSearch = "";
       loadAndRender();
     });
 

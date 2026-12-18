@@ -1,7 +1,7 @@
 // Notification Bell, Polling + SSE Stream (/api/v1/notifications/stream)
 import { api, getToken } from "../api.js";
 import { state } from "../state.js";
-import { escapeHtml, formatDateTime } from "../utils.js";
+import { escapeHtml, formatDateTime, renderIcons } from "../utils.js";
 import { showToast } from "./modal.js";
 
 let pollTimer = null;
@@ -51,8 +51,11 @@ export function startNotificationListeners(onUpdate) {
             if (dataLine) {
               try {
                 const payload = JSON.parse(dataLine.slice(5).trim());
+                const alreadyUnread = state.notifications.some((n) => n.id === payload.id && !n.is_read);
                 state.notifications = [payload, ...state.notifications.filter((n) => n.id !== payload.id)].slice(0, 40);
-                state.unreadCount += 1;
+                if (!alreadyUnread && !payload.is_read) {
+                  state.unreadCount += 1;
+                }
                 showToast(`${payload.title}: ${payload.message}`, "info");
                 if (typeof onUpdate === "function") onUpdate();
               } catch (_) {}
@@ -105,7 +108,25 @@ export function renderNotificationDropdownHtml() {
   `;
 }
 
-export function bindNotificationEvents(onUpdate) {
+export function renderNotificationBellHtml() {
+  return `
+    <button type="button" class="icon-btn" id="notif-bell-btn" aria-label="Notifications">
+      <i data-lucide="bell"></i>
+      ${state.unreadCount > 0 ? `<span class="notif-count">${state.unreadCount}</span>` : ""}
+    </button>
+    ${renderNotificationDropdownHtml()}
+  `;
+}
+
+export function updateNotificationBellUi() {
+  const wrapper = document.getElementById("notif-wrapper");
+  if (!wrapper) return;
+  wrapper.innerHTML = renderNotificationBellHtml();
+  renderIcons();
+  bindNotificationEvents(updateNotificationBellUi);
+}
+
+export function bindNotificationEvents(onUpdate = updateNotificationBellUi) {
   document.getElementById("notif-bell-btn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     state.notifDropdownOpen = !state.notifDropdownOpen;
@@ -114,16 +135,24 @@ export function bindNotificationEvents(onUpdate) {
 
   document.getElementById("mark-all-notifs-btn")?.addEventListener("click", async (e) => {
     e.stopPropagation();
-    await api.post("/notifications/read-all", {});
-    await refreshNotifications(onUpdate);
+    try {
+      await api.post("/notifications/read-all", {});
+      await refreshNotifications(onUpdate);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   });
 
   document.querySelectorAll(".notif-item[data-notif-id]").forEach((el) => {
     el.addEventListener("click", async (e) => {
       e.stopPropagation();
       const id = el.dataset.notifId;
-      await api.patch(`/notifications/${id}/read`, {});
-      await refreshNotifications(onUpdate);
+      try {
+        await api.patch(`/notifications/${id}/read`, {});
+        await refreshNotifications(onUpdate);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
     });
   });
 }

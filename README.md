@@ -119,28 +119,25 @@ Secure login interface with role-based access to campus management functionaliti
 
 A centralized dashboard providing an overview of classroom resources, bookings, maintenance activities, and notifications.
 
-\<p align="center">
+
 <img width="618" height="570" alt="image" src="https://github.com/user-attachments/assets/478df7ba-2d85-40ba-8c33-30641ccf4e3e" />
-\</p>
+
 
 ### 03. Classroom Management
 
-\<p align="center">
+
 <img width="1897" height="910" alt="image" src="https://github.com/user-attachments/assets/9925d374-f4a9-4457-b378-f652d866443c" />
-\</p>
+
 
 ### 04. Classroom Booking
 
-\<p align="center">
 <img width="1917" height="880" alt="image" src="https://github.com/user-attachments/assets/3369b031-fe13-4585-a2a5-9901c9b544b3" />
-\</p>
 
 ### 05. Maintenance Management
 
-\<p align="center">
+
 <img width="1585" height="870" alt="image" src="https://github.com/user-attachments/assets/a175f863-1d92-47da-ab5e-110603b2c9c9" />
 
-\</p>
 
 ---
 
@@ -443,8 +440,7 @@ Developed with collaboration, creativity, and innovation by **Team Chaos Crew**.
 
 We envision a connected academic environment where classroom resources are efficiently utilized, maintenance operations are transparent, and campus management becomes simpler through technology.
 
-\<p align="center">
+
 &#x20; \<strong>Built with ❤️ by Team Chaos Crew\</strong>
 &#x20; \<br/>
 &#x20; \<em>Making campus management smarter, one classroom at a time.\</em>
-\</p>

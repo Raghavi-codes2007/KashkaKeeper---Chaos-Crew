@@ -437,8 +437,3 @@ Developed with collaboration, creativity, and innovation by **Team Chaos Crew**.
 **KakshaKeeper – One platform. Every classroom. A smarter campus.**
 
 We envision a connected academic environment where classroom resources are efficiently utilized, maintenance operations are transparent, and campus management becomes simpler through technology.
-
-
-&#x20; \<strong>Built with ❤️ by Team Chaos Crew\</strong>
-&#x20; \<br/>
-&#x20; \<em>Making campus management smarter, one classroom at a time.\</em>

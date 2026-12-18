@@ -2,12 +2,6 @@
 
 ### Integrated Campus Classroom & Maintenance Management System
 
-<p align="center">
-  <strong>Smarter Classrooms. Seamless Scheduling. Efficient Campus Management.</strong>
-</p>
-
----
-
 ## 📌 About KakshaKeeper
 
 KakshaKeeper is an integrated campus management platform designed to simplify classroom availability, reservation, and infrastructure maintenance across large academic complexes.

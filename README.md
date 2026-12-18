@@ -111,9 +111,9 @@ Explore the KakshaKeeper interface.
 
 Secure login interface with role-based access to campus management functionalities.
 
-\<p align="center">
+
 <img width="1917" height="927" alt="image" src="https://github.com/user-attachments/assets/6174926b-2adc-493c-a0fe-55e8f60f6a49" />
-\</p>
+
 
 ### 02. Admin Dashboard
 
@@ -149,13 +149,11 @@ The frontend communicates with the backend through `/api/v1/*`, where authentica
 
 ### Architecture Diagram
 
-\<p align="center"> 
+
 <img width="1600" height="900" alt="KakshaKeeper_Simple_Architecture" src="https://github.com/user-attachments/assets/cbde5788-286b-481d-8852-1aa51012741f" />
-\</p>
 
-**Architecture diagram placeholder:** Upload your actual architecture diagram as `screenshots/architecture.png`.
 
-The architecture consists of the following layers:
+### The architecture consists of the following layers:
 
 | Layer                | Components                                                                      |
 | -------------------- | ------------------------------------------------------------------------------- |

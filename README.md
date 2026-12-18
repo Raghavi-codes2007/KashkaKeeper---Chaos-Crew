@@ -2,16 +2,9 @@
 
 ### Integrated Campus Classroom & Maintenance Management System
 
-\<p align="center">
-&#x20; \<strong>Smarter Classrooms. Seamless Scheduling. Efficient Campus Management.\</strong>
-\</p>
-
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Team-Chaos%20Crew-7C3AED?style=for-the-badge](https://img.shields.io/badge/Team-Chaos%20Crew-7C3AED?style=for-the-badge)" />
-&#x20; \<img src="[https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge\&logo=fastapi\&logoColor=white)" />
-&#x20; \<img src="[https://img.shields.io/badge/Database-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white](https://img.shields.io/badge/Database-Supabase-3ECF8E?style=for-the-badge\&logo=supabase\&logoColor=white)" />
-&#x20; \<img src="[https://img.shields.io/badge/AI-Google%20Gemini-4285F4?style=for-the-badge&logo=google&logoColor=white](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?style=for-the-badge\&logo=google\&logoColor=white)" />
-\</p>
+<p align="center">
+  <strong>Smarter Classrooms. Seamless Scheduling. Efficient Campus Management.</strong>
+</p>
 
 ---
 
@@ -125,7 +118,7 @@ Explore the KakshaKeeper interface.
 Secure login interface with role-based access to campus management functionalities.
 
 \<p align="center">
-&#x20; \<img src="screenshots/login.png" alt="KakshaKeeper Login Page" width="90%" />
+<img width="1917" height="927" alt="image" src="https://github.com/user-attachments/assets/6174926b-2adc-493c-a0fe-55e8f60f6a49" />
 \</p>
 
 ### 02. Admin Dashboard
@@ -133,26 +126,27 @@ Secure login interface with role-based access to campus management functionaliti
 A centralized dashboard providing an overview of classroom resources, bookings, maintenance activities, and notifications.
 
 \<p align="center">
-&#x20; \<img src="screenshots/dashboard.png" alt="KakshaKeeper Admin Dashboard" width="90%" />
+<img width="618" height="570" alt="image" src="https://github.com/user-attachments/assets/478df7ba-2d85-40ba-8c33-30641ccf4e3e" />
 \</p>
 
 ### 03. Classroom Management
 
 \<p align="center">
-&#x20; \<img src="screenshots/classrooms.png" alt="Classroom Management" width="90%" />
+<img width="1897" height="910" alt="image" src="https://github.com/user-attachments/assets/9925d374-f4a9-4457-b378-f652d866443c" />
 \</p>
 
 ### 04. Classroom Booking
 
 \<p align="center">
-&#x20; \<img src="screenshots/bookings.png" alt="Classroom Booking" width="90%" />
+<img width="1917" height="880" alt="image" src="https://github.com/user-attachments/assets/3369b031-fe13-4585-a2a5-9901c9b544b3" />
 \</p>
 
 ### 05. Maintenance Management
 
-\<p align="center">   \<img src="screenshots/maintenance.png" alt="Maintenance Management" width="90%" /> \</p>
+\<p align="center">
+<img width="1585" height="870" alt="image" src="https://github.com/user-attachments/assets/a175f863-1d92-47da-ab5e-110603b2c9c9" />
 
-> **Screenshot instructions:** Replace these placeholders with screenshots captured from the actual running application. Keep the filenames unchanged or update their paths.
+\</p>
 
 ---
 
@@ -164,7 +158,9 @@ The frontend communicates with the backend through `/api/v1/*`, where authentica
 
 ### Architecture Diagram
 
-\<p align="center">   \<img src="screenshots/architecture.png" alt="KakshaKeeper System Architecture Diagram" width="95%" /> \</p>
+\<p align="center"> 
+<img width="1600" height="900" alt="KakshaKeeper_Simple_Architecture" src="https://github.com/user-attachments/assets/cbde5788-286b-481d-8852-1aa51012741f" />
+\</p>
 
 **Architecture diagram placeholder:** Upload your actual architecture diagram as `screenshots/architecture.png`.
 
